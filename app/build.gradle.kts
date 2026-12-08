@@ -12,10 +12,23 @@ android {
         applicationId = "com.mqaguard.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // Fester Signaturschlüssel aus der CI (GitHub Secrets); lokal bleibt der normale Debug-Key
+    signingConfigs {
+        getByName("debug") {
+            System.getenv("KEYSTORE_FILE")?.let { path ->
+                storeFile = file(path)
+                storeType = "PKCS12"
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = "mqa"
+                keyPassword = System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
     }
 
     buildTypes {

@@ -4,10 +4,20 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Lupe -->
     <path
-        android:fillColor="#4FD8EB"
-        android:pathData="M54,24 L78,34 V54 C78,70 67,82 54,86 C41,82 30,70 30,54 V34 Z" />
+        android:strokeColor="#4FD8EB"
+        android:strokeWidth="5"
+        android:pathData="M30,50 a20,20 0 1,0 40,0 a20,20 0 1,0 -40,0" />
     <path
-        android:fillColor="#12151C"
-        android:pathData="M42,58 V46 H46 V58 Z M50,62 V42 H54 V62 Z M58,56 V48 H62 V56 Z M66,60 V44 H70 V60 Z" />
+        android:strokeColor="#4FD8EB"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:pathData="M65,65 L76,76" />
+    <!-- Pegelbalken -->
+    <path
+        android:strokeColor="#4FD8EB"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M40,46 V54 M47,40 V60 M54,44 V56 M61,48 V52" />
 </vector>
