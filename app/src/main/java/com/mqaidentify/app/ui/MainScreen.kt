@@ -1,0 +1,464 @@
+package com.mqaidentify.app.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckBox
+import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.DriveFileMove
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mqaidentify.app.data.storage.ExportFormat
+import com.mqaidentify.app.data.storage.ReportExporter
+import com.mqaidentify.app.domain.model.ScanPhase
+import com.mqaidentify.app.ui.components.DeleteConfirmDialog
+import com.mqaidentify.app.ui.components.FolderHeaderCard
+import com.mqaidentify.app.ui.components.MqaResultItem
+import com.mqaidentify.app.ui.components.ScanProgressCard
+import com.mqaidentify.app.ui.state.MainViewModel
+import com.mqaidentify.app.ui.state.ResultFilter
+import kotlinx.coroutines.flow.collectLatest
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MainScreen(
+    viewModel: MainViewModel
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val audioPermission = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+    }
+
+    var hasAudioPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, audioPermission) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    var showExportMenu by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasAudioPermission = granted
+    }
+
+    val folderPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.onFolderSelected(uri)
+        }
+    }
+
+    val moveTargetPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.moveSelectedFiles(uri)
+        }
+    }
+
+    val exportTxtLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportReport(uri, ExportFormat.TXT)
+        }
+    }
+
+    val exportCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportReport(uri, ExportFormat.CSV)
+        }
+    }
+
+    val exportPdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportReport(uri, ExportFormat.PDF)
+        }
+    }
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collectLatest { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    val systemDark = isSystemInDarkTheme()
+    val effectiveDark = uiState.darkModeOverride ?: systemDark
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(
+                            text = "MQA Identify",
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "FLAC Bit-Stream & Tag Scanner",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { viewModel.toggleDarkMode(effectiveDark) }) {
+                        Icon(
+                            imageVector = if (effectiveDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                            contentDescription = "Theme wechseln"
+                        )
+                    }
+
+                    Box {
+                        IconButton(
+                            onClick = { showExportMenu = true },
+                            enabled = uiState.filteredResults.isNotEmpty()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.FileDownload,
+                                contentDescription = "Bericht exportieren"
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showExportMenu,
+                            onDismissRequest = { showExportMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Als .txt exportieren") },
+                                onClick = {
+                                    showExportMenu = false
+                                    exportTxtLauncher.launch("mqa_scan_bericht.txt")
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Als .csv exportieren") },
+                                onClick = {
+                                    showExportMenu = false
+                                    exportCsvLauncher.launch("mqa_scan_bericht.csv")
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Als .pdf exportieren") },
+                                onClick = {
+                                    showExportMenu = false
+                                    exportPdfLauncher.launch("mqa_scan_bericht.pdf")
+                                }
+                            )
+                        }
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            if (uiState.selectedUris.isNotEmpty()) {
+                SelectionActionBar(
+                    selectedCount = uiState.selectedUris.size,
+                    selectedBytes = uiState.selectedTotalBytes,
+                    isBusy = uiState.isBusyWithFileOp,
+                    onMoveClick = { moveTargetPickerLauncher.launch(null) },
+                    onDeleteClick = { showDeleteConfirm = true }
+                )
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp)
+        ) {
+            Spacer(modifier = Modifier.height(8.dp))
+
+            FolderHeaderCard(
+                folderLabel = uiState.selectedFolderLabel,
+                hasAudioPermission = hasAudioPermission,
+                isScanning = uiState.isScanning,
+                verifyTaggedWithDeepScan = uiState.verifyTaggedWithDeepScan,
+                onRequestAudioPermission = { permissionLauncher.launch(audioPermission) },
+                onPickFolder = { folderPickerLauncher.launch(uiState.selectedFolderUri) },
+                onStartScan = { viewModel.startScan() },
+                onToggleDeepVerify = { viewModel.setVerifyTaggedWithDeepScan(it) }
+            )
+
+            if (uiState.scanProgress.phase != ScanPhase.IDLE) {
+                Spacer(modifier = Modifier.height(10.dp))
+                ScanProgressCard(
+                    progress = uiState.scanProgress,
+                    onCancel = { viewModel.cancelScan() }
+                )
+            }
+
+            if (uiState.results.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ResultFilter.entries.forEach { filter ->
+                        FilterChip(
+                            selected = uiState.activeFilter == filter,
+                            onClick = { viewModel.setFilter(filter) },
+                            label = { Text(filter.label) }
+                        )
+                    }
+                }
+
+                val visible = uiState.filteredResults
+                val allVisibleSelected = visible.isNotEmpty() &&
+                    visible.all { it.uriString in uiState.selectedUris }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { viewModel.toggleSelectAllVisible() }) {
+                        Icon(
+                            imageVector = if (allVisibleSelected) {
+                                Icons.Rounded.CheckBox
+                            } else {
+                                Icons.Rounded.CheckBoxOutlineBlank
+                            },
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(if (allVisibleSelected) "Auswahl aufheben" else "Alle auswählen")
+                    }
+
+                    Text(
+                        text = "${visible.size} Treffer · ${uiState.selectedUris.size} gewählt",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            val visibleResults = uiState.filteredResults
+            if (visibleResults.isEmpty() && !uiState.isScanning) {
+                EmptyStatePanel(
+                    phase = uiState.scanProgress.phase,
+                    hasFolder = uiState.selectedFolderUri != null,
+                    hasUnfilteredResults = uiState.results.isNotEmpty(),
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(
+                        items = visibleResults,
+                        key = { it.uriString }
+                    ) { item ->
+                        MqaResultItem(
+                            item = item,
+                            isSelected = item.uriString in uiState.selectedUris,
+                            onToggleSelect = { viewModel.toggleSelection(item.uriString) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showDeleteConfirm) {
+        DeleteConfirmDialog(
+            selectedCount = uiState.selectedUris.size,
+            totalBytes = uiState.selectedTotalBytes,
+            onConfirm = {
+                showDeleteConfirm = false
+                viewModel.deleteSelectedFiles()
+            },
+            onDismiss = { showDeleteConfirm = false }
+        )
+    }
+}
+
+@Composable
+private fun SelectionActionBar(
+    selectedCount: Int,
+    selectedBytes: Long,
+    isBusy: Boolean,
+    onMoveClick: () -> Unit,
+    onDeleteClick: () -> Unit
+) {
+    Surface(
+        tonalElevation = 4.dp,
+        shadowElevation = 8.dp
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (isBusy) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "$selectedCount ausgewählt",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = ReportExporter.formatFileSize(selectedBytes),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                FilledTonalButton(
+                    onClick = onMoveClick,
+                    enabled = !isBusy
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DriveFileMove,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Verschieben")
+                }
+
+                Button(
+                    onClick = onDeleteClick,
+                    enabled = !isBusy,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteForever,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Löschen")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyStatePanel(
+    phase: ScanPhase,
+    hasFolder: Boolean,
+    hasUnfilteredResults: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(24.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.GraphicEq,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                modifier = Modifier.size(56.dp)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            val text = when {
+                hasUnfilteredResults -> "Keine Treffer für diesen Filter."
+                phase == ScanPhase.COMPLETED -> "Saubere Sammlung: Keine MQA-FLACs gefunden."
+                hasFolder -> "Bereit zum Scannen. Tippe auf „Scan starten“."
+                else -> "Wähle deinen Musikordner (intern oder SD-Karte), um versteckten MQA-Content per Vorbis-Tags und 36-Bit-Sync-Word zu erkennen."
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
