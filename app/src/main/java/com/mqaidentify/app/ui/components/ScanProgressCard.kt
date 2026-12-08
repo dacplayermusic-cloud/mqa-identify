@@ -1,5 +1,7 @@
 package com.mqaidentify.app.ui.components
 
+import androidx.compose.ui.res.stringResource
+import com.mqaidentify.app.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,11 +54,11 @@ fun ScanProgressCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val statusTitle = when (progress.phase) {
-                    ScanPhase.DISCOVERING -> "Durchsuche Unterordner..."
-                    ScanPhase.SCANNING -> "Analysiere FLAC-Dateien..."
-                    ScanPhase.COMPLETED -> "Scan abgeschlossen"
-                    ScanPhase.CANCELLED -> "Scan abgebrochen"
-                    ScanPhase.ERROR -> "Scan fehlgeschlagen"
+                    ScanPhase.DISCOVERING -> stringResource(R.string.status_discovering)
+                    ScanPhase.SCANNING -> stringResource(R.string.status_scanning)
+                    ScanPhase.COMPLETED -> stringResource(R.string.status_completed)
+                    ScanPhase.CANCELLED -> stringResource(R.string.status_cancelled)
+                    ScanPhase.ERROR -> stringResource(R.string.status_error)
                     ScanPhase.IDLE -> ""
                 }
                 Text(
@@ -73,7 +75,7 @@ fun ScanProgressCard(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Abbrechen")
+                        Text(stringResource(R.string.cancel))
                     }
                 }
             }
@@ -116,7 +118,7 @@ fun ScanProgressCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "MQA gefunden: ${progress.mqaFoundCount}",
+                    text = stringResource(R.string.mqa_found, progress.mqaFoundCount),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Bold,
                     color = if (progress.mqaFoundCount > 0) {
@@ -130,7 +132,7 @@ fun ScanProgressCard(
             if (progress.cachedCount > 0) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Unverändert aus dem Cache: ${progress.cachedCount}",
+                    text = stringResource(R.string.from_cache, progress.cachedCount),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

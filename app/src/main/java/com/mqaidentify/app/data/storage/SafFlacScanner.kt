@@ -1,5 +1,6 @@
 package com.mqaidentify.app.data.storage
 
+import com.mqaidentify.app.R
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -36,7 +37,7 @@ class SafFlacScanner {
         onDirectoryVisited: ((String) -> Unit)? = null
     ): List<DiscoveredFlacFile> {
         val rootDoc = DocumentFile.fromTreeUri(context, treeUri)
-        val rootName = rootDoc?.name?.takeIf { it.isNotBlank() } ?: "Ausgewählter Ordner"
+        val rootName = rootDoc?.name?.takeIf { it.isNotBlank() } ?: context.getString(R.string.folder_selected)
         val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
 
         val results = mutableListOf<DiscoveredFlacFile>()

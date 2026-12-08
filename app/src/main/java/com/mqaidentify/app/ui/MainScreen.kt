@@ -1,5 +1,9 @@
 package com.mqaidentify.app.ui
 
+import androidx.compose.material.icons.rounded.Info
+import com.mqaidentify.app.ui.components.AboutDialog
+import androidx.compose.ui.res.stringResource
+import com.mqaidentify.app.R
 import android.Manifest
 import android.app.Activity
 import android.content.pm.PackageManager
@@ -102,6 +106,8 @@ fun MainScreen(
     }
 
     var showExportMenu by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
+    val reportName = stringResource(R.string.report_file_name)
     var showResetMenu by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
@@ -183,7 +189,7 @@ fun MainScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "FLAC Bit-Stream & Tag Scanner",
+                            text = stringResource(R.string.subtitle),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -193,7 +199,7 @@ fun MainScreen(
                     IconButton(onClick = { viewModel.toggleDarkMode(effectiveDark) }) {
                         Icon(
                             imageVector = if (effectiveDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                            contentDescription = "Theme wechseln"
+                            contentDescription = stringResource(R.string.cd_theme)
                         )
                     }
 
@@ -204,7 +210,7 @@ fun MainScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.RestartAlt,
-                                contentDescription = "Zurücksetzen"
+                                contentDescription = stringResource(R.string.cd_reset)
                             )
                         }
                         DropdownMenu(
@@ -212,7 +218,7 @@ fun MainScreen(
                             onDismissRequest = { showResetMenu = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Ergebnisse leeren") },
+                                text = { Text(stringResource(R.string.reset_results)) },
                                 enabled = uiState.scanProgress.phase != ScanPhase.IDLE,
                                 onClick = {
                                     showResetMenu = false
@@ -220,7 +226,7 @@ fun MainScreen(
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Ergebnisse + Scan-Cache löschen") },
+                                text = { Text(stringResource(R.string.reset_results_cache)) },
                                 onClick = {
                                     showResetMenu = false
                                     viewModel.resetResults(clearCache = true)
@@ -236,7 +242,7 @@ fun MainScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.FileDownload,
-                                contentDescription = "Bericht exportieren"
+                                contentDescription = stringResource(R.string.cd_export)
                             )
                         }
                         DropdownMenu(
@@ -244,27 +250,34 @@ fun MainScreen(
                             onDismissRequest = { showExportMenu = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Als .txt exportieren") },
+                                text = { Text(stringResource(R.string.export_txt)) },
                                 onClick = {
                                     showExportMenu = false
-                                    exportTxtLauncher.launch("mqa_scan_bericht.txt")
+                                    exportTxtLauncher.launch("$reportName.txt")
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Als .csv exportieren") },
+                                text = { Text(stringResource(R.string.export_csv)) },
                                 onClick = {
                                     showExportMenu = false
-                                    exportCsvLauncher.launch("mqa_scan_bericht.csv")
+                                    exportCsvLauncher.launch("$reportName.csv")
                                 }
                             )
                             DropdownMenuItem(
-                                text = { Text("Als .pdf exportieren") },
+                                text = { Text(stringResource(R.string.export_pdf)) },
                                 onClick = {
                                     showExportMenu = false
-                                    exportPdfLauncher.launch("mqa_scan_bericht.pdf")
+                                    exportPdfLauncher.launch("$reportName.pdf")
                                 }
                             )
                         }
+                    }
+
+                    IconButton(onClick = { showAbout = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = stringResource(R.string.cd_about)
+                        )
                     }
                 }
             )
@@ -330,7 +343,7 @@ fun MainScreen(
                         FilterChip(
                             selected = uiState.activeFilter == filter,
                             onClick = { viewModel.setFilter(filter) },
-                            label = { Text(filter.label) }
+                            label = { Text(stringResource(filter.labelRes)) }
                         )
                     }
                 }
@@ -355,11 +368,11 @@ fun MainScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (allVisibleSelected) "Auswahl aufheben" else "Alle auswählen")
+                        Text(stringResource(if (allVisibleSelected) R.string.select_none else R.string.select_all))
                     }
 
                     Text(
-                        text = "${visible.size} Treffer · ${uiState.selectedUris.size} gewählt",
+                        text = stringResource(R.string.matches_selected, visible.size, uiState.selectedUris.size),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -397,6 +410,10 @@ fun MainScreen(
                 }
             }
         }
+    }
+
+    if (showAbout) {
+        AboutDialog(onDismiss = { showAbout = false })
     }
 
     if (showDeleteConfirm) {
@@ -437,7 +454,7 @@ private fun SelectionActionBar(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "$selectedCount ausgewählt",
+                        text = stringResource(R.string.selected_count, selectedCount),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -458,7 +475,7 @@ private fun SelectionActionBar(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Verschieben")
+                    Text(stringResource(R.string.move))
                 }
 
                 Button(
@@ -475,7 +492,7 @@ private fun SelectionActionBar(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Löschen")
+                    Text(stringResource(R.string.delete))
                 }
             }
         }
@@ -505,10 +522,10 @@ private fun EmptyStatePanel(
             )
             Spacer(modifier = Modifier.height(12.dp))
             val text = when {
-                hasUnfilteredResults -> "Keine Treffer für diesen Filter."
-                phase == ScanPhase.COMPLETED -> "Saubere Sammlung: Keine MQA-FLACs gefunden."
-                hasFolder -> "Bereit zum Scannen. Tippe auf „Scan starten“."
-                else -> "Wähle deinen Musikordner (intern oder SD-Karte), um versteckten MQA-Content per Vorbis-Tags und 36-Bit-Sync-Word zu erkennen."
+                hasUnfilteredResults -> stringResource(R.string.empty_filter)
+                phase == ScanPhase.COMPLETED -> stringResource(R.string.empty_clean)
+                hasFolder -> stringResource(R.string.empty_ready)
+                else -> stringResource(R.string.empty_no_folder)
             }
             Text(
                 text = text,

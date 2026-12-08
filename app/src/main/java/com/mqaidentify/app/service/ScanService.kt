@@ -95,7 +95,7 @@ class ScanService : Service() {
                 lastUpdate = 0L
             }
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Scan-Fortschritt", NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(CHANNEL_ID, context.getString(R.string.channel_name), NotificationManager.IMPORTANCE_LOW)
             )
             runCatching {
                 ContextCompat.startForegroundService(context, Intent(context, ScanService::class.java))
@@ -120,11 +120,11 @@ class ScanService : Service() {
         }
 
         private fun buildNotification(context: Context, scanned: Int, total: Int): Notification {
-            val numbers = NumberFormat.getIntegerInstance(Locale.GERMANY)
+            val numbers = NumberFormat.getIntegerInstance(Locale.getDefault())
             val title = if (total > 0) {
-                "Scanne ${numbers.format(scanned)} / ${numbers.format(total)} Dateien…"
+                context.getString(R.string.notif_scanning, numbers.format(scanned), numbers.format(total))
             } else {
-                "Suche FLAC-Dateien…"
+                context.getString(R.string.searching_files)
             }
             val openApp = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
                 PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE)

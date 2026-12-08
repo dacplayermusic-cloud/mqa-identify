@@ -1,5 +1,6 @@
 package com.mqaidentify.app.data.storage
 
+import com.mqaidentify.app.R
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -33,14 +34,14 @@ object ReportExporter {
     ): Boolean {
         return try {
             val content = when (format) {
-                ExportFormat.TXT -> buildTextReport(results, scannedFlacCount)
+                ExportFormat.TXT -> buildTextReport(context, results, scannedFlacCount)
                 ExportFormat.PDF -> "" // eigenes Layout in writePdf
-                ExportFormat.CSV -> buildCsvReport(results)
+                ExportFormat.CSV -> buildCsvReport(context, results)
             }
 
             context.contentResolver.openOutputStream(targetUri)?.use { out ->
                 if (format == ExportFormat.PDF) {
-                    writePdf(results, scannedFlacCount, out)
+                    writePdf(context, results, scannedFlacCount, out)
                 } else {
                     OutputStreamWriter(out, StandardCharsets.UTF_8).use { writer ->
                         writer.write(content)
@@ -54,14 +55,17 @@ object ReportExporter {
     }
 
     /** Mehrseitiges A4-PDF (595 x 842 pt): Zusammenfassung, Tabelle je Ordner, Seitenzahlen. */
-    private fun writePdf(results: List<MqaScanResult>, scannedFlacCount: Int, out: OutputStream) {
+    private fun writePdf(context: Context, results: List<MqaScanResult>, scannedFlacCount: Int, out: OutputStream) {
         val pageWidth = 595
         val pageHeight = 842
         val left = 40f
         val right = pageWidth - 40f
         val bottom = pageHeight - 56f
         val rowHeight = 17f
-        val columns = listOf("#", "Titel", "Typ", "Format", "Original", "Erkennung", "Größe")
+        val columns = listOf("#") + listOf(
+            R.string.col_title, R.string.col_type, R.string.col_format,
+            R.string.col_original, R.string.col_detection, R.string.col_size
+        ).map { context.getString(it) }
         val widths = floatArrayOf(22f, 181f, 62f, 90f, 48f, 62f, 50f)
 
         val accent = Color.rgb(0, 105, 120)
@@ -98,7 +102,7 @@ object ReportExporter {
             fun finishPage() {
                 page?.let {
                     it.canvas.drawText("MQA Identify", left, pageHeight - 30f, smallPaint)
-                    val label = "Seite $pageNumber"
+                    val label = context.getString(R.string.report_page, pageNumber)
                     it.canvas.drawText(label, right - smallPaint.measureText(label), pageHeight - 30f, smallPaint)
                     document.finishPage(it)
                 }
@@ -118,17 +122,17 @@ object ReportExporter {
             var canvas = newPage()
 
             // Kopf mit Zusammenfassung
-            canvas.drawText("MQA Identify – Scan-Bericht", left, y + 6f, titlePaint)
-            val timestamp = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.GERMANY).format(Date())
-            canvas.drawText("Erstellt am $timestamp", left, y + 22f, smallPaint)
+            canvas.drawText(context.getString(R.string.report_title), left, y + 6f, titlePaint)
+            val timestamp = SimpleDateFormat(context.getString(R.string.report_date_pattern), Locale.getDefault()).format(Date())
+            canvas.drawText(context.getString(R.string.report_created, timestamp), left, y + 22f, smallPaint)
             canvas.drawLine(left, y + 32f, right, y + 32f, linePaint)
             y += 44f
 
             val summary = listOf(
-                "FLAC gescannt" to scannedFlacCount.toString(),
+                context.getString(R.string.report_box_scanned) to scannedFlacCount.toString(),
                 "MQA" to results.count { it.mqaType == MqaType.MQA }.toString(),
                 "MQA Studio" to results.count { it.mqaType == MqaType.MQA_STUDIO }.toString(),
-                "Größe der Treffer" to formatFileSize(results.sumOf { it.sizeBytes })
+                context.getString(R.string.report_box_size) to formatFileSize(results.sumOf { it.sizeBytes })
             )
             val boxWidth = (right - left) / summary.size
             summary.forEachIndexed { index, (label, value) ->
@@ -155,19 +159,21 @@ object ReportExporter {
             }
 
             if (results.isEmpty()) {
-                canvas.drawText("Keine MQA-Dateien gefunden.", left, y, cellPaint)
+                canvas.drawText(context.getString(R.string.report_none), left, y, cellPaint)
             }
 
             var number = 0
             results.groupBy { it.folderPath }.forEach { (folder, items) ->
-                val title = "$folder  (${items.size} Titel, ${formatFileSize(items.sumOf { it.sizeBytes })})"
+                val title = context.getString(
+                    R.string.report_group, folder, items.size, formatFileSize(items.sumOf { it.sizeBytes })
+                )
                 // Ordnerüberschrift nie allein am Seitenende
                 if (y + 18f + 3 * rowHeight > bottom) canvas = newPage()
                 drawGroupHeader(title)
                 items.forEachIndexed { index, item ->
                     if (y + rowHeight > bottom) {
                         canvas = newPage()
-                        drawGroupHeader("$folder (Fortsetzung)")
+                        drawGroupHeader(context.getString(R.string.report_continued, folder))
                     }
                     if (index % 2 == 0) canvas.drawRect(left, y, right, y + rowHeight, fillPaint)
                     number++
@@ -194,33 +200,33 @@ object ReportExporter {
         }
     }
 
-    fun buildTextReport(results: List<MqaScanResult>, scannedFlacCount: Int): String {
-        val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.GERMANY).format(Date())
+    fun buildTextReport(context: Context, results: List<MqaScanResult>, scannedFlacCount: Int): String {
+        val timestamp = SimpleDateFormat(context.getString(R.string.report_date_pattern), Locale.getDefault()).format(Date())
         return buildString {
-            appendLine("MQA Identify – Scan-Bericht")
-            appendLine("Erstellt am: $timestamp")
-            appendLine("Gescannte FLAC-Dateien: $scannedFlacCount")
-            appendLine("Gefundene MQA-Dateien: ${results.size}")
+            appendLine(context.getString(R.string.report_title))
+            appendLine(context.getString(R.string.report_created, timestamp))
+            appendLine(context.getString(R.string.report_scanned_count, scannedFlacCount))
+            appendLine(context.getString(R.string.report_found_count, results.size))
             appendLine("=".repeat(64))
             appendLine()
 
             if (results.isEmpty()) {
-                appendLine("Keine MQA-Dateien gefunden.")
+                appendLine(context.getString(R.string.report_none))
             } else {
                 results.forEachIndexed { index, item ->
                     appendLine("${index + 1}. ${item.fileName}")
-                    appendLine("   Ordner: ${item.folderPath}")
-                    appendLine("   Typ: ${item.mqaType.displayName}")
-                    appendLine("   Audio: ${item.audioInfo.formatSummary()} (${item.audioInfo.channels} Ch)")
-                    appendLine("   Größe: ${formatFileSize(item.sizeBytes)}")
+                    appendLine("   ${context.getString(R.string.report_folder)}: ${item.folderPath}")
+                    appendLine("   ${context.getString(R.string.col_type)}: ${item.mqaType.displayName}")
+                    appendLine("   ${context.getString(R.string.report_audio)}: ${item.audioInfo.formatSummary()} (${item.audioInfo.channels} Ch)")
+                    appendLine("   ${context.getString(R.string.col_size)}: ${formatFileSize(item.sizeBytes)}")
                     val methodDetail = buildString {
                         append(item.detectionMethod.displayName)
                         item.detectedBitPosition?.let { append(" (Bit $it)") }
                         item.tagEvidence?.let { append(" [$it]") }
                     }
-                    appendLine("   Erkennung: $methodDetail")
+                    appendLine("   ${context.getString(R.string.col_detection)}: $methodDetail")
                     item.originalSampleRateHz?.let { orig ->
-                        appendLine("   MQA Original-Samplerate: ${orig / 1000.0} kHz")
+                        appendLine("   ${context.getString(R.string.report_original_rate)}: ${orig / 1000.0} kHz")
                     }
                     appendLine()
                 }
@@ -228,11 +234,11 @@ object ReportExporter {
         }
     }
 
-    fun buildCsvReport(results: List<MqaScanResult>): String {
+    fun buildCsvReport(context: Context, results: List<MqaScanResult>): String {
         return buildString {
             // UTF-8 BOM für saubere Umlaut-Darstellung in Excel
             append('\uFEFF')
-            appendLine("Dateiname,Ordnerpfad,Dateigroesse_Bytes,Dateigroesse,MQA_Typ,Bittiefe,Samplerate_Hz,Kanaele,Erkennungsmethode,Bit_Position,Tag_Nachweis,Original_Samplerate_Hz,URI")
+            appendLine(context.getString(R.string.csv_header))
             for (item in results) {
                 val row = listOf(
                     item.fileName,

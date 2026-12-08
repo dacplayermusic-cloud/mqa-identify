@@ -1,5 +1,7 @@
 package com.mqaidentify.app.ui.state
 
+import androidx.annotation.StringRes
+import com.mqaidentify.app.R
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
@@ -44,12 +46,12 @@ import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
-enum class ResultFilter(val label: String) {
-    ALL("Alle"),
-    MQA_STUDIO("MQA Studio"),
-    MQA_STANDARD("MQA"),
-    SYNC_WORD("Sync-Word"),
-    TAG("Tag")
+enum class ResultFilter(@StringRes val labelRes: Int) {
+    ALL(R.string.filter_all),
+    MQA_STUDIO(R.string.filter_mqa_studio),
+    MQA_STANDARD(R.string.filter_mqa),
+    SYNC_WORD(R.string.filter_sync_word),
+    TAG(R.string.filter_tag)
 }
 
 data class MainUiState(
@@ -163,7 +165,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         selectedUris = emptySet(),
                         scanProgress = ScanProgress(
                             phase = ScanPhase.DISCOVERING,
-                            currentFileName = "Suche FLAC-Dateien..."
+                            currentFileName = text(R.string.searching_files)
                         )
                     )
                 }
@@ -194,7 +196,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             )
                         )
                     }
-                    _events.emit("Keine FLAC-Dateien im ausgewählten Ordner gefunden.")
+                    _events.emit(text(R.string.no_flac_found))
                     return@launchSafely
                 }
 
@@ -318,7 +320,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
                 if (errorCounter.get() > 0) {
-                    _events.emit("${errorCounter.get()} Datei(en) konnten nicht gelesen werden.")
+                    _events.emit(text(R.string.read_errors, errorCounter.get()))
                 }
             } finally {
                 // Bei Abbruch stoppt cancelScan(); sonst würde ein neuer Scan den Service verlieren
@@ -356,7 +358,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (clearCache) {
             viewModelScope.launchSafely {
                 withContext(Dispatchers.IO) { scanCache.clear() }
-                _events.emit("Scan-Cache gelöscht. Der nächste Scan prüft alle Dateien neu.")
+                _events.emit(text(R.string.cache_cleared))
             }
         }
     }
@@ -408,9 +410,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             removeProcessedItems(summary.succeededUris)
             _uiState.update { it.copy(isBusyWithFileOp = false) }
             val msg = if (summary.failedCount == 0) {
-                "${summary.succeededUris.size} Datei(en) endgültig gelöscht."
+                text(R.string.deleted_ok, summary.succeededUris.size)
             } else {
-                "${summary.succeededUris.size} gelöscht, ${summary.failedCount} fehlgeschlagen."
+                text(R.string.deleted_partial, summary.succeededUris.size, summary.failedCount)
             }
             _events.emit(msg)
         }
@@ -435,9 +437,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             removeProcessedItems(summary.succeededUris)
             _uiState.update { it.copy(isBusyWithFileOp = false) }
             val msg = if (summary.failedCount == 0) {
-                "${summary.succeededUris.size} Datei(en) erfolgreich verschoben."
+                text(R.string.moved_ok, summary.succeededUris.size)
             } else {
-                "${summary.succeededUris.size} verschoben, ${summary.failedCount} fehlgeschlagen."
+                text(R.string.moved_partial, summary.succeededUris.size, summary.failedCount)
             }
             _events.emit(msg)
         }
@@ -458,9 +460,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             _events.emit(
                 if (ok) {
-                    "Bericht (${format.extension.uppercase()}) gespeichert."
+                    text(R.string.report_saved, format.extension.uppercase())
                 } else {
-                    "Export fehlgeschlagen."
+                    text(R.string.export_failed)
                 }
             )
         }
@@ -479,9 +481,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun text(@StringRes id: Int, vararg args: Any): String =
+        getApplication<Application>().getString(id, *args)
+
     private fun resolveFolderDisplayName(uri: Uri): String {
         val docName = DocumentFile.fromTreeUri(getApplication(), uri)?.name
-        return docName?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment ?: "Ausgewählter Ordner"
+        return docName?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment ?: text(R.string.folder_selected)
     }
 
     private inline fun kotlinx.coroutines.CoroutineScope.launchSafely(
@@ -498,11 +503,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         isBusyWithFileOp = false,
                         scanProgress = it.scanProgress.copy(
                             phase = ScanPhase.ERROR,
-                            errorMessage = t.message ?: "Unbekannter Fehler"
+                            errorMessage = t.message ?: text(R.string.error_unknown)
                         )
                     )
                 }
-                _events.emit("Fehler: ${t.message ?: "Unbekannt"}")
+                _events.emit(text(R.string.error_message, t.message ?: text(R.string.error_unknown)))
             }
         }
     }

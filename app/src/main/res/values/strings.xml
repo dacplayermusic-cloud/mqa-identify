@@ -1,4 +1,87 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MQA Identify</string>
+    <string name="app_name" translatable="false">MQA Identify</string>
+    <string name="subtitle">FLAC MQA scanner</string>
+    <string name="cd_theme">Switch theme</string>
+    <string name="cd_reset">Reset</string>
+    <string name="cd_export">Export report</string>
+    <string name="cd_about">About the app</string>
+    <string name="reset_results">Clear results</string>
+    <string name="reset_results_cache">Clear results + scan cache</string>
+    <string name="export_txt">Export as .txt</string>
+    <string name="export_csv">Export as .csv</string>
+    <string name="export_pdf">Export as .pdf</string>
+    <string name="report_file_name">mqa_scan_report</string>
+    <string name="select_all">Select all</string>
+    <string name="select_none">Clear selection</string>
+    <string name="matches_selected">Matches: %1$d · selected: %2$d</string>
+    <string name="selected_count">Selected: %1$d</string>
+    <string name="move">Move</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="filter_all">All</string>
+    <string name="empty_filter">No matches for this filter.</string>
+    <string name="empty_clean">Clean collection: no MQA FLACs found.</string>
+    <string name="empty_ready">Ready to scan. Tap “Start scan”.</string>
+    <string name="empty_no_folder">Choose your music folder (internal storage or SD card) to find hidden MQA content using Vorbis tags and the 36-bit sync word.</string>
+    <string name="folder_header">Music folder (SAF / SD card)</string>
+    <string name="folder_none">No folder selected yet</string>
+    <string name="folder_selected">Selected folder</string>
+    <string name="audio_access">Audio access</string>
+    <string name="pick_folder">Choose folder</string>
+    <string name="start_scan">Start scan</string>
+    <string name="deep_verify_title">Check sync word for MQA tags too</string>
+    <string name="deep_verify_text">Also detects MQA Studio by bit analysis</string>
+    <string name="status_discovering">Searching subfolders…</string>
+    <string name="status_scanning">Analysing FLAC files…</string>
+    <string name="status_completed">Scan complete</string>
+    <string name="status_cancelled">Scan cancelled</string>
+    <string name="status_error">Scan failed</string>
+    <string name="mqa_found">MQA found: %1$d</string>
+    <string name="from_cache">Unchanged, taken from cache: %1$d</string>
+    <string name="delete_title">Delete permanently?</string>
+    <string name="delete_text">Permanently delete the selected MQA FLAC files from the device? This cannot be undone.\nFiles: %1$d (%2$s)</string>
+    <string name="delete_confirm">Delete permanently</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_releases">Releases on GitHub</string>
+    <string name="searching_files">Searching for FLAC files…</string>
+    <string name="no_flac_found">No FLAC files found in the selected folder.</string>
+    <string name="read_errors">Files that could not be read: %1$d</string>
+    <string name="cache_cleared">Scan cache cleared. The next scan checks all files again.</string>
+    <string name="deleted_ok">Files permanently deleted: %1$d</string>
+    <string name="deleted_partial">Deleted: %1$d, failed: %2$d</string>
+    <string name="moved_ok">Files moved: %1$d</string>
+    <string name="moved_partial">Moved: %1$d, failed: %2$d</string>
+    <string name="report_saved">Report (%1$s) saved.</string>
+    <string name="export_failed">Export failed.</string>
+    <string name="error_unknown">Unknown error</string>
+    <string name="error_message">Error: %1$s</string>
+    <string name="channel_name">Scan progress</string>
+    <string name="notif_scanning">Scanning %1$s / %2$s files…</string>
+    <string name="report_title">MQA Identify – scan report</string>
+    <string name="report_date_pattern">yyyy-MM-dd HH:mm</string>
+    <string name="report_created">Created: %1$s</string>
+    <string name="report_scanned_count">FLAC files scanned: %1$d</string>
+    <string name="report_found_count">MQA files found: %1$d</string>
+    <string name="report_none">No MQA files found.</string>
+    <string name="report_page">Page %1$d</string>
+    <string name="report_box_scanned">FLAC scanned</string>
+    <string name="report_box_size">Size of matches</string>
+    <string name="report_group">%1$s  (files: %2$d, %3$s)</string>
+    <string name="report_continued">%1$s (continued)</string>
+    <string name="col_title">Title</string>
+    <string name="col_type">Type</string>
+    <string name="col_format">Format</string>
+    <string name="col_original">Original</string>
+    <string name="col_detection">Detection</string>
+    <string name="col_size">Size</string>
+    <string name="report_folder">Folder</string>
+    <string name="report_audio">Audio</string>
+    <string name="report_original_rate">MQA original sample rate</string>
+    <string name="csv_header">File_name,Folder_path,File_size_bytes,File_size,MQA_type,Bit_depth,Sample_rate_Hz,Channels,Detection_method,Bit_position,Tag_evidence,Original_sample_rate_Hz,URI</string>
+    <string name="filter_mqa_studio" translatable="false">MQA Studio</string>
+    <string name="filter_mqa" translatable="false">MQA</string>
+    <string name="filter_sync_word" translatable="false">Sync-Word</string>
+    <string name="filter_tag" translatable="false">Tag</string>
 </resources>

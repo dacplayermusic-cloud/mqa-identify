@@ -1,5 +1,7 @@
 package com.mqaidentify.app.ui.components
 
+import androidx.compose.ui.res.stringResource
+import com.mqaidentify.app.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -59,13 +61,13 @@ fun FolderHeaderCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Musik-Ordner (SAF / SD-Karte)",
+                        text = stringResource(R.string.folder_header),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = folderLabel ?: "Noch kein Ordner gewählt",
+                        text = folderLabel ?: stringResource(R.string.folder_none),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -81,7 +83,7 @@ fun FolderHeaderCard(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Audio-Zugriff")
+                        Text(stringResource(R.string.audio_access))
                     }
                 }
             }
@@ -103,7 +105,7 @@ fun FolderHeaderCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Ordner wählen")
+                    Text(stringResource(R.string.pick_folder))
                 }
 
                 Button(
@@ -117,7 +119,7 @@ fun FolderHeaderCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Scan starten")
+                    Text(stringResource(R.string.start_scan))
                 }
             }
 
@@ -130,12 +132,12 @@ fun FolderHeaderCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Sync-Word auch bei MQA-Tags prüfen",
+                        text = stringResource(R.string.deep_verify_title),
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        text = "Erkennt zusätzlich MQA Studio per Bit-Analyse",
+                        text = stringResource(R.string.deep_verify_text),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
