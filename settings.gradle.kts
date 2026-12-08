@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "MQAGuard"
+rootProject.name = "MQAIdentify"
 include(":app")

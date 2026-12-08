@@ -139,6 +139,14 @@ fun MainScreen(
         }
     }
 
+    val exportPdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportReport(uri, ExportFormat.PDF)
+        }
+    }
+
     LaunchedEffect(viewModel) {
         viewModel.events.collectLatest { message ->
             snackbarHostState.showSnackbar(message)
@@ -155,7 +163,7 @@ fun MainScreen(
                 title = {
                     Column {
                         Text(
-                            text = "MQA Guard",
+                            text = "MQA Identify",
                             fontWeight = FontWeight.Bold
                         )
                         Text(
@@ -199,6 +207,13 @@ fun MainScreen(
                                 onClick = {
                                     showExportMenu = false
                                     exportCsvLauncher.launch("mqa_scan_bericht.csv")
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Als .pdf exportieren") },
+                                onClick = {
+                                    showExportMenu = false
+                                    exportPdfLauncher.launch("mqa_scan_bericht.pdf")
                                 }
                             )
                         }

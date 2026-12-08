@@ -38,7 +38,7 @@ jobs:
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           VERSION="${TAG_NAME#v}"
-          APK_NAME="mqa-flac-cleaner-${VERSION}.apk"
+          APK_NAME="mqa-identify-${VERSION}.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "${APK_NAME}"
           echo "APK_NAME=${APK_NAME}" >> "$GITHUB_ENV"
           echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
@@ -58,6 +58,6 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" "$APK_NAME" --clobber
           else
             gh release create "$GITHUB_REF_NAME" "$APK_NAME" \
-              --title "MQA FLAC Cleaner ${VERSION}" \
+              --title "MQA Identify ${VERSION}" \
               --generate-notes
           fi

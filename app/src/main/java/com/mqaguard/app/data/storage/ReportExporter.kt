@@ -1,8 +1,12 @@
 package com.mqaguard.app.data.storage
 
 import android.content.Context
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
 import android.net.Uri
 import com.mqaguard.app.domain.model.MqaScanResult
+import java.io.OutputStream
 import java.io.OutputStreamWriter
 import java.nio.charset.StandardCharsets
 import java.text.SimpleDateFormat
@@ -11,7 +15,8 @@ import java.util.Locale
 
 enum class ExportFormat(val extension: String, val mimeType: String) {
     TXT("txt", "text/plain"),
-    CSV("csv", "text/csv")
+    CSV("csv", "text/csv"),
+    PDF("pdf", "application/pdf")
 }
 
 object ReportExporter {
@@ -23,16 +28,20 @@ object ReportExporter {
         format: ExportFormat,
         scannedFlacCount: Int
     ): Boolean {
-        val content = when (format) {
-            ExportFormat.TXT -> buildTextReport(results, scannedFlacCount)
-            ExportFormat.CSV -> buildCsvReport(results)
-        }
-
         return try {
+            val content = when (format) {
+                ExportFormat.TXT, ExportFormat.PDF -> buildTextReport(results, scannedFlacCount)
+                ExportFormat.CSV -> buildCsvReport(results)
+            }
+
             context.contentResolver.openOutputStream(targetUri)?.use { out ->
-                OutputStreamWriter(out, StandardCharsets.UTF_8).use { writer ->
-                    writer.write(content)
-                    writer.flush()
+                if (format == ExportFormat.PDF) {
+                    writePdf(content, out)
+                } else {
+                    OutputStreamWriter(out, StandardCharsets.UTF_8).use { writer ->
+                        writer.write(content)
+                        writer.flush()
+                    }
                 }
             } != null
         } catch (_: Throwable) {
@@ -40,10 +49,47 @@ object ReportExporter {
         }
     }
 
+    /** Schreibt den Textbericht als mehrseitiges A4-PDF (595 x 842 pt) mit Zeilenumbruch. */
+    private fun writePdf(content: String, out: OutputStream) {
+        val pageWidth = 595
+        val pageHeight = 842
+        val margin = 40f
+        val lineHeight = 13f
+        val linesPerPage = ((pageHeight - 2 * margin) / lineHeight).toInt()
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.MONOSPACE
+            textSize = 9f
+        }
+
+        val lines = content.lines().flatMap { line ->
+            if (line.isEmpty()) {
+                listOf("")
+            } else {
+                val fit = paint.breakText(line, true, pageWidth - 2 * margin, null).coerceAtLeast(1)
+                line.chunked(fit)
+            }
+        }
+
+        val document = PdfDocument()
+        try {
+            lines.chunked(linesPerPage).forEachIndexed { index, pageLines ->
+                val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create()
+                val page = document.startPage(pageInfo)
+                pageLines.forEachIndexed { row, text ->
+                    page.canvas.drawText(text, margin, margin + (row + 1) * lineHeight, paint)
+                }
+                document.finishPage(page)
+            }
+            document.writeTo(out)
+        } finally {
+            document.close()
+        }
+    }
+
     fun buildTextReport(results: List<MqaScanResult>, scannedFlacCount: Int): String {
         val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.GERMANY).format(Date())
         return buildString {
-            appendLine("MQA Guard – Scan-Bericht")
+            appendLine("MQA Identify – Scan-Bericht")
             appendLine("Erstellt am: $timestamp")
             appendLine("Gescannte FLAC-Dateien: $scannedFlacCount")
             appendLine("Gefundene MQA-Dateien: ${results.size}")
