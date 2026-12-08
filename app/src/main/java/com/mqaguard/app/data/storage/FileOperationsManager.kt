@@ -79,7 +79,8 @@ class FileOperationsManager {
                     sourceUri = sourceUri,
                     targetParentUri = targetParentUri,
                     targetTreeUri = targetTreeUri,
-                    fileName = item.fileName
+                    fileName = item.fileName,
+                    expectedSize = item.sizeBytes
                 )
             }
 
@@ -112,7 +113,8 @@ class FileOperationsManager {
         sourceUri: Uri,
         targetParentUri: Uri,
         targetTreeUri: Uri,
-        fileName: String
+        fileName: String,
+        expectedSize: Long
     ): Boolean {
         val resolver = context.contentResolver
         var createdUri: Uri? = null
@@ -138,10 +140,11 @@ class FileOperationsManager {
                         copiedBytes += read
                     }
                     output.flush()
-                } ?: return false
-            } ?: return false
+                } ?: error("Zieldatei nicht beschreibbar")
+            } ?: error("Quelldatei nicht lesbar")
 
-            if (copiedBytes <= 0L) {
+            // Quelle nur löschen, wenn die Kopie vollständig ist
+            if (copiedBytes <= 0L || (expectedSize > 0L && copiedBytes != expectedSize)) {
                 deleteSingle(context, destUri)
                 return false
             }

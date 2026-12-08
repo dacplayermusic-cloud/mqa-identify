@@ -40,13 +40,13 @@ class MqaBitStreamDetectorTest {
             samples += left to right
         }
 
-        // 34 Payload-Bits nach dem Sync-Word (ORSF bei 16..19, Provenance bei 29..33)
+        // 34 Payload-Bits nach dem Sync-Word (ORSF bei Index 2..6, Provenance bei 28..32)
         val payload = IntArray(34)
-        for (m in 16 until 20) {
-            payload[m] = (orsfCode ushr (19 - m)) and 1
+        for (m in 2 until 7) {
+            payload[m] = (orsfCode ushr (6 - m)) and 1
         }
-        for (m in 29 until 34) {
-            payload[m] = (provenance ushr (33 - m)) and 1
+        for (m in 28 until 33) {
+            payload[m] = (provenance ushr (32 - m)) and 1
         }
 
         for (m in payload.indices) {
@@ -112,6 +112,7 @@ class MqaBitStreamDetectorTest {
         val studioResult = studioDetector.buildResult()
         assertNotNull(studioResult)
         assertEquals(MqaType.MQA_STUDIO, studioResult!!.mqaType)
+        assertEquals(192_000, studioResult.originalSampleRateHz)
         assertTrue(studioDetector.isDone)
     }
 

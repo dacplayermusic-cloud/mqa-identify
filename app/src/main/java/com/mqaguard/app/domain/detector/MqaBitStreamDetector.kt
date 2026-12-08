@@ -30,8 +30,8 @@ class MqaBitStreamDetector(
             val exp = ((orsfCode ushr 3) and 1) or
                 (((orsfCode ushr 2) and 1) shl 1) or
                 (((orsfCode ushr 1) and 1) shl 2)
-            if (exp > 4) return null
-            val multiplier = 1 shl exp
+            var multiplier = 1 shl exp
+            if (multiplier > 16) multiplier *= 2 // DSD-Raten
             return base * multiplier
         }
     }
@@ -127,17 +127,17 @@ class MqaBitStreamDetector(
             )
         }
 
-        // Provenance-Feld liegt bei Bit-Offsets 29..33 nach dem Sync-Word
+        // Provenance: Samples 29..33 nach dem letzten Sync-Bit (Index 28..32, wie MQA_identifier)
         var provenance = 0
-        for (m in 29 until 34) {
-            provenance = provenance or (capturedPayloadBits[m] shl (33 - m))
+        for (m in 28 until 33) {
+            provenance = provenance or (capturedPayloadBits[m] shl (32 - m))
         }
         val mqaType = if (provenance > 8) MqaType.MQA_STUDIO else MqaType.MQA
 
-        // Original Sample Rate Flag (ORSF) aus Bits 16..20
+        // Original Sample Rate Flag (ORSF): Samples 3..7 nach dem letzten Sync-Bit (Index 2..6)
         var orsf = 0
-        for (m in 16 until 20) {
-            orsf = orsf or (capturedPayloadBits[m] shl (19 - m))
+        for (m in 2 until 7) {
+            orsf = orsf or (capturedPayloadBits[m] shl (6 - m))
         }
         val originalRate = decodeOriginalSampleRate(orsf)
 

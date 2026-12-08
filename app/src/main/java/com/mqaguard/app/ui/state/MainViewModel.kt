@@ -203,6 +203,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             val scannedCounter = AtomicInteger(0)
             val foundCounter = AtomicInteger(0)
+            val errorCounter = AtomicInteger(0)
             val collected = Collections.synchronizedList(mutableListOf<MqaScanResult>())
             val semaphore = Semaphore(permits = 3)
 
@@ -211,14 +212,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     discovered.map { flacFile ->
                         async {
                             semaphore.withPermit {
-                                val result = analyzer.analyze(
-                                    context = ctx,
-                                    uri = flacFile.uri,
-                                    fileName = flacFile.fileName,
-                                    folderPath = flacFile.folderPath,
-                                    sizeBytes = flacFile.sizeBytes,
-                                    verifyTaggedWithDeepScan = deepVerify
-                                )
+                                // Eine defekte Datei darf nicht den ganzen Scan abbrechen
+                                val result = try {
+                                    analyzer.analyze(
+                                        context = ctx,
+                                        uri = flacFile.uri,
+                                        fileName = flacFile.fileName,
+                                        folderPath = flacFile.folderPath,
+                                        sizeBytes = flacFile.sizeBytes,
+                                        verifyTaggedWithDeepScan = deepVerify
+                                    )
+                                } catch (_: Exception) {
+                                    errorCounter.incrementAndGet()
+                                    null
+                                }
                                 val doneCount = scannedCounter.incrementAndGet()
                                 val mqaCount = if (result != null) {
                                     collected.add(result)
@@ -262,6 +269,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         currentFileName = ""
                     )
                 )
+            }
+            if (errorCounter.get() > 0) {
+                _events.emit("${errorCounter.get()} Datei(en) konnten nicht gelesen werden.")
             }
         }
     }
