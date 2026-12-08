@@ -39,6 +39,19 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.p12"
           echo "KEYSTORE_FILE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
 
+      - name: Check signing key
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_PASSWORD" ]; then echo "::error::Secret KEYSTORE_PASSWORD fehlt"; exit 1; fi
+          if ! OUT=$(keytool -list -keystore "$KEYSTORE_FILE" -storetype PKCS12 -storepass:env KEYSTORE_PASSWORD 2>&1); then
+            echo "$OUT"; echo "::error::Keystore nicht lesbar (Passwort oder KEYSTORE_BASE64 falsch)"; exit 1
+          fi
+          echo "$OUT"
+          if ! echo "$OUT" | grep -q '^mqa,.*PrivateKeyEntry'; then
+            echo "::error::Kein privater Schluessel mit Namen mqa im Keystore"; exit 1
+          fi
+
       - name: Build debug APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
