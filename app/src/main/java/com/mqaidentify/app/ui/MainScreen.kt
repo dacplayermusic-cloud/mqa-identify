@@ -1,8 +1,10 @@
 package com.mqaidentify.app.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -99,12 +102,25 @@ fun MainScreen(
     }
 
     var showExportMenu by remember { mutableStateOf(false) }
+    var showResetMenu by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasAudioPermission = granted
+    }
+
+    // Der Scan startet auch ohne Erlaubnis; dann fehlt nur die sichtbare Benachrichtigung
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) {
+        viewModel.startScan()
+    }
+
+    // Zurück-Taste legt die App während des Scans nur in den Hintergrund
+    BackHandler(enabled = uiState.isScanning) {
+        (context as? Activity)?.moveTaskToBack(true)
     }
 
     val folderPickerLauncher = rememberLauncherForActivityResult(
@@ -183,6 +199,38 @@ fun MainScreen(
 
                     Box {
                         IconButton(
+                            onClick = { showResetMenu = true },
+                            enabled = !uiState.isScanning && !uiState.isBusyWithFileOp
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.RestartAlt,
+                                contentDescription = "Zurücksetzen"
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showResetMenu,
+                            onDismissRequest = { showResetMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Ergebnisse leeren") },
+                                enabled = uiState.scanProgress.phase != ScanPhase.IDLE,
+                                onClick = {
+                                    showResetMenu = false
+                                    viewModel.resetResults(clearCache = false)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Ergebnisse + Scan-Cache löschen") },
+                                onClick = {
+                                    showResetMenu = false
+                                    viewModel.resetResults(clearCache = true)
+                                }
+                            )
+                        }
+                    }
+
+                    Box {
+                        IconButton(
                             onClick = { showExportMenu = true },
                             enabled = uiState.filteredResults.isNotEmpty()
                         ) {
@@ -248,7 +296,16 @@ fun MainScreen(
                 verifyTaggedWithDeepScan = uiState.verifyTaggedWithDeepScan,
                 onRequestAudioPermission = { permissionLauncher.launch(audioPermission) },
                 onPickFolder = { folderPickerLauncher.launch(uiState.selectedFolderUri) },
-                onStartScan = { viewModel.startScan() },
+                onStartScan = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        viewModel.startScan()
+                    }
+                },
                 onToggleDeepVerify = { viewModel.setVerifyTaggedWithDeepScan(it) }
             )
 

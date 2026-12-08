@@ -127,6 +127,15 @@ fun ScanProgressCard(
                 )
             }
 
+            if (progress.cachedCount > 0) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Unverändert aus dem Cache: ${progress.cachedCount}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
             if (progress.currentFileName.isNotBlank()) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(

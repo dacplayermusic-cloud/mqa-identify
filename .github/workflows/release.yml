@@ -57,6 +57,14 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: gradle assembleDebug --no-daemon
 
+      - name: Check APK architectures
+        run: |
+          LIBS=$(unzip -Z1 app/build/outputs/apk/debug/app-debug.apk | grep '^lib/' || true)
+          echo "$LIBS"
+          for ABI in arm64-v8a armeabi-v7a; do
+            if ! echo "$LIBS" | grep -q "^lib/$ABI/"; then echo "::error::APK ohne $ABI"; exit 1; fi
+          done
+
       - name: Prepare versioned APK asset
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
@@ -80,6 +88,16 @@ jobs:
           NOTES="release-notes/${GITHUB_REF_NAME}.md"
           if [ ! -f "$NOTES" ]; then echo "::error::$NOTES fehlt"; exit 1; fi
           cp "$NOTES" notes.md
+          # Screenshots nur anhängen, wenn sie im Ordner screenshots/ liegen
+          shopt -s nullglob
+          SHOTS=(screenshots/*.png screenshots/*.jpg)
+          if [ ${#SHOTS[@]} -gt 0 ]; then
+            printf '\n### Screenshots\n\n' >> notes.md
+            for SHOT in "${SHOTS[@]}"; do
+              printf '<img src="https://raw.githubusercontent.com/%s/%s/%s" width="250"> ' "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" "$SHOT" >> notes.md
+            done
+            printf '\n' >> notes.md
+          fi
           printf '\nSHA-256 der APK: `%s`\n' "$(sha256sum "$APK_NAME" | cut -d' ' -f1)" >> notes.md
           PRERELEASE=""
           case "$VERSION" in 0.*) PRERELEASE="--prerelease";; esac

@@ -14,6 +14,7 @@ data class ScanProgress(
     val totalFlacCount: Int = 0,
     val scannedFlacCount: Int = 0,
     val mqaFoundCount: Int = 0,
+    val cachedCount: Int = 0,
     val currentFileName: String = "",
     val errorMessage: String? = null
 ) {

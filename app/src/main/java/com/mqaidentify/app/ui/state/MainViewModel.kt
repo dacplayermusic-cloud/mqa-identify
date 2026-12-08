@@ -7,22 +7,28 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mqaidentify.app.data.preferences.ScanPreferences
+import com.mqaidentify.app.data.storage.CachedScan
 import com.mqaidentify.app.data.storage.ExportFormat
 import com.mqaidentify.app.data.storage.FileOperationsManager
 import com.mqaidentify.app.data.storage.ReportExporter
 import com.mqaidentify.app.data.storage.SafFlacScanner
+import com.mqaidentify.app.data.storage.ScanCache
 import com.mqaidentify.app.domain.detector.FlacMqaAnalyzer
 import com.mqaidentify.app.domain.model.DetectionMethod
 import com.mqaidentify.app.domain.model.MqaScanResult
 import com.mqaidentify.app.domain.model.MqaType
 import com.mqaidentify.app.domain.model.ScanPhase
 import com.mqaidentify.app.domain.model.ScanProgress
+import com.mqaidentify.app.service.ScanService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -85,6 +91,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val scanner = SafFlacScanner()
     private val analyzer = FlacMqaAnalyzer()
     private val fileOps = FileOperationsManager()
+    private val scanCache = ScanCache(application)
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -146,132 +153,176 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_uiState.value.isScanning) return
 
         val deepVerify = _uiState.value.verifyTaggedWithDeepScan
+        ScanService.start(getApplication())
         scanJob = viewModelScope.launchSafely {
-            parentUriByFileUri.clear()
-            _uiState.update {
-                it.copy(
-                    results = emptyList(),
-                    selectedUris = emptySet(),
-                    scanProgress = ScanProgress(
-                        phase = ScanPhase.DISCOVERING,
-                        currentFileName = "Suche FLAC-Dateien..."
-                    )
-                )
-            }
-
-            val ctx = getApplication<Application>()
-            val discovered = withContext(Dispatchers.IO) {
-                scanner.discoverFlacFiles(ctx, folderUri) { dirPath ->
-                    _uiState.update { state ->
-                        state.copy(
-                            scanProgress = state.scanProgress.copy(currentFileName = dirPath)
+            try {
+                parentUriByFileUri.clear()
+                _uiState.update {
+                    it.copy(
+                        results = emptyList(),
+                        selectedUris = emptySet(),
+                        scanProgress = ScanProgress(
+                            phase = ScanPhase.DISCOVERING,
+                            currentFileName = "Suche FLAC-Dateien..."
                         )
+                    )
+                }
+
+                val ctx = getApplication<Application>()
+                val discovered = withContext(Dispatchers.IO) {
+                    scanner.discoverFlacFiles(ctx, folderUri) { dirPath ->
+                        _uiState.update { state ->
+                            state.copy(
+                                scanProgress = state.scanProgress.copy(currentFileName = dirPath)
+                            )
+                        }
                     }
                 }
-            }
 
-            discovered.forEach { file ->
-                parentUriByFileUri[file.uri.toString()] = file.parentUri
-            }
+                discovered.forEach { file ->
+                    parentUriByFileUri[file.uri.toString()] = file.parentUri
+                }
 
-            if (discovered.isEmpty()) {
+                if (discovered.isEmpty()) {
+                    _uiState.update {
+                        it.copy(
+                            scanProgress = ScanProgress(
+                                phase = ScanPhase.COMPLETED,
+                                totalFlacCount = 0,
+                                scannedFlacCount = 0,
+                                mqaFoundCount = 0
+                            )
+                        )
+                    }
+                    _events.emit("Keine FLAC-Dateien im ausgewählten Ordner gefunden.")
+                    return@launchSafely
+                }
+
                 _uiState.update {
                     it.copy(
                         scanProgress = ScanProgress(
-                            phase = ScanPhase.COMPLETED,
-                            totalFlacCount = 0,
+                            phase = ScanPhase.SCANNING,
+                            totalFlacCount = discovered.size,
                             scannedFlacCount = 0,
-                            mqaFoundCount = 0
+                            mqaFoundCount = 0,
+                            currentFileName = discovered.first().fileName
                         )
                     )
                 }
-                _events.emit("Keine FLAC-Dateien im ausgewählten Ordner gefunden.")
-                return@launchSafely
-            }
 
-            _uiState.update {
-                it.copy(
-                    scanProgress = ScanProgress(
-                        phase = ScanPhase.SCANNING,
-                        totalFlacCount = discovered.size,
-                        scannedFlacCount = 0,
-                        mqaFoundCount = 0,
-                        currentFileName = discovered.first().fileName
-                    )
-                )
-            }
+                val scannedCounter = AtomicInteger(0)
+                val foundCounter = AtomicInteger(0)
+                val errorCounter = AtomicInteger(0)
+                val cachedCounter = AtomicInteger(0)
+                val cache = withContext(Dispatchers.IO) {
+                    runCatching { scanCache.loadAll() }.getOrDefault(emptyMap())
+                }
+                val collected = Collections.synchronizedList(mutableListOf<MqaScanResult>())
+                val semaphore = Semaphore(permits = 3)
 
-            val scannedCounter = AtomicInteger(0)
-            val foundCounter = AtomicInteger(0)
-            val errorCounter = AtomicInteger(0)
-            val collected = Collections.synchronizedList(mutableListOf<MqaScanResult>())
-            val semaphore = Semaphore(permits = 3)
-
-            withContext(Dispatchers.IO) {
-                coroutineScope {
-                    discovered.map { flacFile ->
-                        async {
-                            semaphore.withPermit {
-                                // Eine defekte Datei darf nicht den ganzen Scan abbrechen
-                                val result = try {
-                                    analyzer.analyze(
-                                        context = ctx,
-                                        uri = flacFile.uri,
-                                        fileName = flacFile.fileName,
-                                        folderPath = flacFile.folderPath,
-                                        sizeBytes = flacFile.sizeBytes,
-                                        verifyTaggedWithDeepScan = deepVerify
-                                    )
-                                } catch (_: Exception) {
-                                    errorCounter.incrementAndGet()
-                                    null
-                                }
-                                val doneCount = scannedCounter.incrementAndGet()
-                                val mqaCount = if (result != null) {
-                                    collected.add(result)
-                                    foundCounter.incrementAndGet()
-                                } else {
-                                    foundCounter.get()
-                                }
-
-                                val snapshot = if (result != null) {
-                                    synchronized(collected) { collected.toList() }
-                                } else {
-                                    null
-                                }
-
-                                _uiState.update { state ->
-                                    state.copy(
-                                        results = snapshot ?: state.results,
-                                        scanProgress = state.scanProgress.copy(
-                                            scannedFlacCount = doneCount,
-                                            mqaFoundCount = mqaCount,
-                                            currentFileName = flacFile.fileName
+                withContext(Dispatchers.IO) {
+                    coroutineScope {
+                        discovered.map { flacFile ->
+                            async {
+                                semaphore.withPermit {
+                                    val key = flacFile.uri.toString()
+                                    val cached = cache[key]?.takeIf {
+                                        it.isReusable(flacFile.sizeBytes, flacFile.lastModified, deepVerify)
+                                    }
+                                    val result = if (cached != null) {
+                                        ensureActive()
+                                        cachedCounter.incrementAndGet()
+                                        cached.result?.copy(
+                                            fileName = flacFile.fileName,
+                                            folderPath = flacFile.folderPath
                                         )
-                                    )
+                                    } else {
+                                        // Eine defekte Datei darf nicht den ganzen Scan abbrechen
+                                        var failed = false
+                                        val analyzed = try {
+                                            analyzer.analyze(
+                                                context = ctx,
+                                                uri = flacFile.uri,
+                                                fileName = flacFile.fileName,
+                                                folderPath = flacFile.folderPath,
+                                                sizeBytes = flacFile.sizeBytes,
+                                                verifyTaggedWithDeepScan = deepVerify
+                                            )
+                                        } catch (_: Exception) {
+                                            failed = true
+                                            errorCounter.incrementAndGet()
+                                            null
+                                        }
+                                        // Nach "Abbrechen" nichts mehr in Liste oder Cache schreiben
+                                        ensureActive()
+                                        if (!failed) {
+                                            runCatching {
+                                                scanCache.put(
+                                                    key,
+                                                    CachedScan(
+                                                        sizeBytes = flacFile.sizeBytes,
+                                                        lastModified = flacFile.lastModified,
+                                                        deepVerify = deepVerify,
+                                                        result = analyzed
+                                                    )
+                                                )
+                                            }
+                                        }
+                                        analyzed
+                                    }
+                                    val doneCount = scannedCounter.incrementAndGet()
+                                    val mqaCount = if (result != null) {
+                                        collected.add(result)
+                                        foundCounter.incrementAndGet()
+                                    } else {
+                                        foundCounter.get()
+                                    }
+
+                                    val snapshot = if (result != null) {
+                                        synchronized(collected) { collected.toList() }
+                                    } else {
+                                        null
+                                    }
+
+                                    ScanService.update(ctx, doneCount, discovered.size)
+
+                                    _uiState.update { state ->
+                                        state.copy(
+                                            results = snapshot ?: state.results,
+                                            scanProgress = state.scanProgress.copy(
+                                                scannedFlacCount = doneCount,
+                                                mqaFoundCount = mqaCount,
+                                                cachedCount = cachedCounter.get(),
+                                                currentFileName = flacFile.fileName
+                                            )
+                                        )
+                                    }
                                 }
                             }
-                        }
-                    }.awaitAll()
+                        }.awaitAll()
+                    }
                 }
-            }
 
-            val sorted = synchronized(collected) {
-                collected.sortedWith(compareBy({ it.folderPath }, { it.fileName }))
-            }
-            _uiState.update {
-                it.copy(
-                    results = sorted,
-                    scanProgress = it.scanProgress.copy(
-                        phase = ScanPhase.COMPLETED,
-                        scannedFlacCount = discovered.size,
-                        mqaFoundCount = sorted.size,
-                        currentFileName = ""
+                val sorted = synchronized(collected) {
+                    collected.sortedWith(compareBy({ it.folderPath }, { it.fileName }))
+                }
+                _uiState.update {
+                    it.copy(
+                        results = sorted,
+                        scanProgress = it.scanProgress.copy(
+                            phase = ScanPhase.COMPLETED,
+                            scannedFlacCount = discovered.size,
+                            mqaFoundCount = sorted.size,
+                            currentFileName = ""
+                        )
                     )
-                )
-            }
-            if (errorCounter.get() > 0) {
-                _events.emit("${errorCounter.get()} Datei(en) konnten nicht gelesen werden.")
+                }
+                if (errorCounter.get() > 0) {
+                    _events.emit("${errorCounter.get()} Datei(en) konnten nicht gelesen werden.")
+                }
+            } finally {
+                // Bei Abbruch stoppt cancelScan(); sonst würde ein neuer Scan den Service verlieren
+                if (currentCoroutineContext().isActive) ScanService.stop()
             }
         }
     }
@@ -279,6 +330,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun cancelScan() {
         scanJob?.cancel()
         scanJob = null
+        ScanService.stop()
         _uiState.update {
             it.copy(
                 scanProgress = it.scanProgress.copy(
@@ -287,6 +339,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             )
         }
+    }
+
+    /** Leert die Ergebnisliste; Musikdateien bleiben unangetastet. */
+    fun resetResults(clearCache: Boolean) {
+        if (_uiState.value.isScanning || _uiState.value.isBusyWithFileOp) return
+        parentUriByFileUri.clear()
+        _uiState.update {
+            it.copy(
+                results = emptyList(),
+                selectedUris = emptySet(),
+                activeFilter = ResultFilter.ALL,
+                scanProgress = ScanProgress()
+            )
+        }
+        if (clearCache) {
+            viewModelScope.launchSafely {
+                withContext(Dispatchers.IO) { scanCache.clear() }
+                _events.emit("Scan-Cache gelöscht. Der nächste Scan prüft alle Dateien neu.")
+            }
+        }
+    }
+
+    override fun onCleared() {
+        ScanService.stop()
+        super.onCleared()
     }
 
     fun setFilter(filter: ResultFilter) {

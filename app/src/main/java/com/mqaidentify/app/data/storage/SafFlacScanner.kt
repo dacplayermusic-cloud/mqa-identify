@@ -12,7 +12,8 @@ data class DiscoveredFlacFile(
     val parentUri: Uri,
     val fileName: String,
     val folderPath: String,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    val lastModified: Long
 )
 
 /**
@@ -25,7 +26,8 @@ class SafFlacScanner {
         DocumentsContract.Document.COLUMN_DOCUMENT_ID,
         DocumentsContract.Document.COLUMN_DISPLAY_NAME,
         DocumentsContract.Document.COLUMN_MIME_TYPE,
-        DocumentsContract.Document.COLUMN_SIZE
+        DocumentsContract.Document.COLUMN_SIZE,
+        DocumentsContract.Document.COLUMN_LAST_MODIFIED
     )
 
     suspend fun discoverFlacFiles(
@@ -71,6 +73,8 @@ class SafFlacScanner {
                 val mimeIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
                 val sizeIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
 
+                val modifiedIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+
                 while (cursor.moveToNext()) {
                     currentCoroutineContext().ensureActive()
 
@@ -78,6 +82,12 @@ class SafFlacScanner {
                     val name = if (nameIdx >= 0) cursor.getString(nameIdx) ?: "" else ""
                     val mime = if (mimeIdx >= 0) cursor.getString(mimeIdx) ?: "" else ""
                     val size = if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) cursor.getLong(sizeIdx) else 0L
+
+                    val modified = if (modifiedIdx >= 0 && !cursor.isNull(modifiedIdx)) {
+                        cursor.getLong(modifiedIdx)
+                    } else {
+                        0L
+                    }
 
                     if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
                         if (name.isNotBlank() && !name.startsWith(".")) {
@@ -90,7 +100,8 @@ class SafFlacScanner {
                             parentUri = parentUri,
                             fileName = name,
                             folderPath = currentPath,
-                            sizeBytes = size
+                            sizeBytes = size,
+                            lastModified = modified
                         )
                     }
                 }
