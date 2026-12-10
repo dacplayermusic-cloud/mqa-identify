@@ -180,7 +180,7 @@ fun MainScreen(
     LaunchedEffect(viewModel) {
         viewModel.shareRequests.collect { uri ->
             val send = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
+                type = "application/pdf"
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
@@ -294,7 +294,7 @@ fun MainScreen(
                                 leadingIcon = { Icon(Icons.Rounded.Share, contentDescription = null) },
                                 onClick = {
                                     showExportMenu = false
-                                    viewModel.shareReport("$reportName.txt")
+                                    viewModel.shareReport("$reportName.pdf")
                                 }
                             )
                         }

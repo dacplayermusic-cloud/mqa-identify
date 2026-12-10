@@ -55,7 +55,7 @@ object ReportExporter {
     }
 
     /** Mehrseitiges A4-PDF (595 x 842 pt): Zusammenfassung, Tabelle je Ordner, Seitenzahlen. */
-    private fun writePdf(context: Context, results: List<MqaScanResult>, scannedFlacCount: Int, out: OutputStream) {
+    fun writePdf(context: Context, results: List<MqaScanResult>, scannedFlacCount: Int, out: OutputStream) {
         val pageWidth = 595
         val pageHeight = 842
         val left = 40f

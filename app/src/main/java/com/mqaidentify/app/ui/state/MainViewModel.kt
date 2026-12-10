@@ -448,7 +448,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Schreibt den TXT-Bericht in den Cache und meldet die Datei zum Teilen an die Oberfläche. */
+    /** Schreibt den PDF-Bericht in den Cache und meldet die Datei zum Teilen an die Oberfläche. */
     fun shareReport(fileName: String) {
         val state = _uiState.value
         val items = state.filteredResults
@@ -460,10 +460,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     val dir = java.io.File(app.cacheDir, "reports").apply { mkdirs() }
                     dir.listFiles()?.forEach { it.delete() }
                     val file = java.io.File(dir, fileName)
-                    file.writeText(
-                        ReportExporter.buildTextReport(app, items, state.scanProgress.scannedFlacCount),
-                        Charsets.UTF_8
-                    )
+                    file.outputStream().use { out ->
+                        ReportExporter.writePdf(app, items, state.scanProgress.scannedFlacCount, out)
+                    }
                     androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".fileprovider", file)
                 }.getOrNull()
             }
