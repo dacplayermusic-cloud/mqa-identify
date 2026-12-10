@@ -1,5 +1,11 @@
 package com.mqaidentify.app.ui.components
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.res.stringResource
+import com.mqaidentify.app.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +46,7 @@ fun MqaResultItem(
     item: MqaScanResult,
     isSelected: Boolean,
     onToggleSelect: () -> Unit,
+    onPlay: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -129,6 +136,13 @@ fun MqaResultItem(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+
+            IconButton(onClick = onPlay) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = stringResource(R.string.play)
+                )
             }
         }
     }

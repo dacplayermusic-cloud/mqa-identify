@@ -84,4 +84,9 @@
     <string name="filter_mqa" translatable="false">MQA</string>
     <string name="filter_sync_word" translatable="false">Sync-Word</string>
     <string name="filter_tag" translatable="false">Tag</string>
+    <string name="export_share">Share…</string>
+    <string name="share_title">Share report</string>
+    <string name="share_failed">Sharing failed.</string>
+    <string name="play">Play</string>
+    <string name="no_player">No app found to play this file.</string>
 </resources>

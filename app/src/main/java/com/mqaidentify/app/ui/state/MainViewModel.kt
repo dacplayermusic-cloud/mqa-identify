@@ -101,6 +101,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _events = MutableSharedFlow<String>()
     val events: SharedFlow<String> = _events.asSharedFlow()
 
+    private val _shareRequests = MutableSharedFlow<Uri>()
+    val shareRequests: SharedFlow<Uri> = _shareRequests.asSharedFlow()
+
     private var scanJob: Job? = null
     private val parentUriByFileUri = ConcurrentHashMap<String, Uri>()
 
@@ -442,6 +445,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 text(R.string.moved_partial, summary.succeededUris.size, summary.failedCount)
             }
             _events.emit(msg)
+        }
+    }
+
+    /** Schreibt den TXT-Bericht in den Cache und meldet die Datei zum Teilen an die Oberfläche. */
+    fun shareReport(fileName: String) {
+        val state = _uiState.value
+        val items = state.filteredResults
+        if (items.isEmpty()) return
+        viewModelScope.launchSafely {
+            val uri = withContext(Dispatchers.IO) {
+                runCatching {
+                    val app = getApplication<Application>()
+                    val dir = java.io.File(app.cacheDir, "reports").apply { mkdirs() }
+                    dir.listFiles()?.forEach { it.delete() }
+                    val file = java.io.File(dir, fileName)
+                    file.writeText(
+                        ReportExporter.buildTextReport(app, items, state.scanProgress.scannedFlacCount),
+                        Charsets.UTF_8
+                    )
+                    androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".fileprovider", file)
+                }.getOrNull()
+            }
+            if (uri != null) _shareRequests.emit(uri) else _events.emit(text(R.string.share_failed))
         }
     }
 

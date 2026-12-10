@@ -79,4 +79,9 @@
     <string name="report_audio">Audio</string>
     <string name="report_original_rate">Oryginalne próbkowanie MQA</string>
     <string name="csv_header">Nazwa_pliku,Sciezka_folderu,Rozmiar_w_bajtach,Rozmiar,Typ_MQA,Glebia_bitowa,Probkowanie_Hz,Kanaly,Metoda_wykrycia,Pozycja_bitu,Dowod_z_tagu,Oryginalne_probkowanie_Hz,URI</string>
+    <string name="export_share">Udostępnij…</string>
+    <string name="share_title">Udostępnij raport</string>
+    <string name="share_failed">Udostępnianie nieudane.</string>
+    <string name="play">Odtwórz</string>
+    <string name="no_player">Nie znaleziono aplikacji do odtworzenia tego pliku.</string>
 </resources>

@@ -79,4 +79,9 @@
     <string name="report_audio">Audio</string>
     <string name="report_original_rate">MQA Original-Samplerate</string>
     <string name="csv_header">Dateiname,Ordnerpfad,Dateigroesse_Bytes,Dateigroesse,MQA_Typ,Bittiefe,Samplerate_Hz,Kanaele,Erkennungsmethode,Bit_Position,Tag_Nachweis,Original_Samplerate_Hz,URI</string>
+    <string name="export_share">Teilen…</string>
+    <string name="share_title">Bericht teilen</string>
+    <string name="share_failed">Teilen fehlgeschlagen.</string>
+    <string name="play">Abspielen</string>
+    <string name="no_player">Keine App zum Abspielen dieser Datei gefunden.</string>
 </resources>

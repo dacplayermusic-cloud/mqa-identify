@@ -1,5 +1,10 @@
 package com.mqaidentify.app.ui
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.rounded.Info
 import com.mqaidentify.app.ui.components.AboutDialog
 import androidx.compose.ui.res.stringResource
@@ -108,6 +113,9 @@ fun MainScreen(
     var showExportMenu by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     val reportName = stringResource(R.string.report_file_name)
+    val scope = rememberCoroutineScope()
+    val noPlayerText = stringResource(R.string.no_player)
+    val shareTitle = stringResource(R.string.share_title)
     var showResetMenu by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
@@ -166,6 +174,17 @@ fun MainScreen(
     ) { uri ->
         if (uri != null) {
             viewModel.exportReport(uri, ExportFormat.PDF)
+        }
+    }
+
+    LaunchedEffect(viewModel) {
+        viewModel.shareRequests.collect { uri ->
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            runCatching { context.startActivity(Intent.createChooser(send, shareTitle)) }
         }
     }
 
@@ -268,6 +287,14 @@ fun MainScreen(
                                 onClick = {
                                     showExportMenu = false
                                     exportPdfLauncher.launch("$reportName.pdf")
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.export_share)) },
+                                leadingIcon = { Icon(Icons.Rounded.Share, contentDescription = null) },
+                                onClick = {
+                                    showExportMenu = false
+                                    viewModel.shareReport("$reportName.txt")
                                 }
                             )
                         }
@@ -404,7 +431,16 @@ fun MainScreen(
                         MqaResultItem(
                             item = item,
                             isSelected = item.uriString in uiState.selectedUris,
-                            onToggleSelect = { viewModel.toggleSelection(item.uriString) }
+                            onToggleSelect = { viewModel.toggleSelection(item.uriString) },
+                            onPlay = {
+                                val view = Intent(Intent.ACTION_VIEW).apply {
+                                    setDataAndType(Uri.parse(item.uriString), "audio/flac")
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                // Kein Player oder Zugriff verweigert: Hinweis statt Absturz
+                                val opened = runCatching { context.startActivity(view) }.isSuccess
+                                if (!opened) scope.launch { snackbarHostState.showSnackbar(noPlayerText) }
+                            }
                         )
                     }
                 }
