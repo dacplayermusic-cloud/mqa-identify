@@ -198,9 +198,6 @@ class AuthenticityAnalyzer(
             } else if (brickwall && cutoff < 20_600.0) {
                 suspicious = true
                 reasons += "Tiefpass bei ${"%.1f".format(cutoff / 1000)} kHz (−${cliffInt} dB) – kann hochratiges MP3/AAC sein, aber auch ein alter Master"
-            } else if (cutoff < 19_500.0) {
-                suspicious = true
-                reasons += "Spektrum endet früh bei ${"%.1f".format(cutoff / 1000)} kHz (flacher Abfall)"
             }
         }
 
