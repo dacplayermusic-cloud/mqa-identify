@@ -89,4 +89,16 @@
     <string name="share_failed">Sharing failed.</string>
     <string name="play">Play</string>
     <string name="no_player">No app found to play this file.</string>
+    <string name="auth_title">Authenticity check</string>
+    <string name="auth_open">Check authenticity</string>
+    <string name="auth_start">Start</string>
+    <string name="auth_stop">Stop</string>
+    <string name="auth_back">Back</string>
+    <string name="auth_no_folder">Select a folder on the main screen first.</string>
+    <string name="auth_hint">Detects fake lossless files: MP3/AAC transcodes (sharp low-pass at 16–20 kHz), upsampled hi-res and padded 24-bit. A heuristic, not proof.</string>
+    <string name="auth_verdict_genuine">Probably genuine</string>
+    <string name="auth_verdict_suspicious">Suspicious</string>
+    <string name="auth_verdict_fake">Probably fake</string>
+    <string name="auth_verdict_unknown">Cannot judge</string>
+    <string name="auth_summary">%1$d checked: %2$d genuine, %3$d suspicious, %4$d fake</string>
 </resources>

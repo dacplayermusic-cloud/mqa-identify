@@ -12,3 +12,7 @@
 *.keystore
 *.p12
 *.pem
+
+desktop/build/
+
+desktop/build/

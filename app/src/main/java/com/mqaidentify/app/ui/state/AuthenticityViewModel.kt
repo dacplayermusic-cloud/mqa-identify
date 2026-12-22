@@ -1,0 +1,133 @@
+package com.mqaidentify.app.ui.state
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.mqaidentify.app.data.decoder.JFlacAuthenticityDecoder
+import com.mqaidentify.app.data.storage.SafFlacScanner
+import com.mqaidentify.app.domain.authenticity.AuthenticityResult
+import com.mqaidentify.app.domain.authenticity.AuthenticityVerdict
+import com.mqaidentify.app.service.ScanService
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import java.util.Collections
+import java.util.concurrent.atomic.AtomicInteger
+
+data class AuthenticityItem(
+    val uriString: String,
+    val fileName: String,
+    val folderPath: String,
+    val result: AuthenticityResult
+)
+
+data class AuthenticityUiState(
+    val running: Boolean = false,
+    val total: Int = 0,
+    val done: Int = 0,
+    val currentFileName: String = "",
+    val items: List<AuthenticityItem> = emptyList(),
+    val finished: Boolean = false
+) {
+    val fraction: Float get() = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
+    fun count(verdict: AuthenticityVerdict) = items.count { it.result.verdict == verdict }
+}
+
+/** Echtheitsprüfung (Lossy-Transcode, Hochrechnung, Bit-Aufblähung) – getrennt vom MQA-Scan. */
+class AuthenticityViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val scanner = SafFlacScanner()
+    private val decoder = JFlacAuthenticityDecoder()
+
+    private val _state = MutableStateFlow(AuthenticityUiState())
+    val state: StateFlow<AuthenticityUiState> = _state.asStateFlow()
+
+    private var job: Job? = null
+
+    fun start(folderUri: Uri) {
+        if (_state.value.running) return
+        ScanService.start(getApplication())
+        job = viewModelScope.launch {
+            try {
+                _state.value = AuthenticityUiState(running = true)
+                val ctx = getApplication<Application>()
+                val files = withContext(Dispatchers.IO) { scanner.discoverFlacFiles(ctx, folderUri) }
+                _state.update { it.copy(total = files.size) }
+
+                val doneCounter = AtomicInteger(0)
+                val collected = Collections.synchronizedList(mutableListOf<AuthenticityItem>())
+                val semaphore = Semaphore(permits = 2)
+
+                withContext(Dispatchers.IO) {
+                    coroutineScope {
+                        files.map { file ->
+                            async {
+                                semaphore.withPermit {
+                                    ensureActive()
+                                    val result = try {
+                                        ctx.contentResolver.openInputStream(file.uri)?.use { decoder.analyze(it) }
+                                    } catch (_: CancellationException) {
+                                        throw CancellationException()
+                                    } catch (_: Throwable) {
+                                        null
+                                    } ?: AuthenticityResult(
+                                        AuthenticityVerdict.UNKNOWN, null, null, 0,
+                                        listOf("Datei nicht lesbar oder Format nicht unterstützt (nur 16/24 Bit)")
+                                    )
+                                    ensureActive()
+                                    collected.add(AuthenticityItem(file.uri.toString(), file.fileName, file.folderPath, result))
+                                    val done = doneCounter.incrementAndGet()
+                                    ScanService.update(ctx, done, files.size)
+                                    val snapshot = synchronized(collected) { collected.toList() }
+                                    _state.update {
+                                        it.copy(done = done, currentFileName = file.fileName, items = snapshot)
+                                    }
+                                }
+                            }
+                        }.awaitAll()
+                    }
+                }
+                val sorted = synchronized(collected) {
+                    collected.sortedWith(
+                        compareBy<AuthenticityItem>({ it.result.verdict.ordinal.let { o -> severityRank(o) } },
+                            { it.folderPath }, { it.fileName })
+                    )
+                }
+                _state.update { it.copy(items = sorted, running = false, finished = true, currentFileName = "") }
+            } catch (_: CancellationException) {
+                _state.update { it.copy(running = false, currentFileName = "") }
+            } finally {
+                if (currentCoroutineContext().isActive) ScanService.stop()
+            }
+        }
+    }
+
+    fun stop() {
+        job?.cancel()
+        ScanService.stop()
+        _state.update { it.copy(running = false, currentFileName = "") }
+    }
+
+    // Reihenfolge der Liste: unecht, verdächtig, nicht beurteilbar, echt
+    private fun severityRank(ordinal: Int): Int = when (AuthenticityVerdict.entries[ordinal]) {
+        AuthenticityVerdict.FAKE -> 0
+        AuthenticityVerdict.SUSPICIOUS -> 1
+        AuthenticityVerdict.UNKNOWN -> 2
+        AuthenticityVerdict.GENUINE -> 3
+    }
+}

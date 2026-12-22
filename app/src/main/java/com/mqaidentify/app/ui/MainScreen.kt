@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -89,7 +90,8 @@ import kotlinx.coroutines.flow.collectLatest
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
-    viewModel: MainViewModel
+    viewModel: MainViewModel,
+    onOpenAuthenticity: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -215,6 +217,12 @@ fun MainScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onOpenAuthenticity) {
+                        Icon(
+                            imageVector = Icons.Rounded.VerifiedUser,
+                            contentDescription = stringResource(R.string.auth_title)
+                        )
+                    }
                     IconButton(onClick = { viewModel.toggleDarkMode(effectiveDark) }) {
                         Icon(
                             imageVector = if (effectiveDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,

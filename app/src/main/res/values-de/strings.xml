@@ -84,4 +84,16 @@
     <string name="share_failed">Teilen fehlgeschlagen.</string>
     <string name="play">Abspielen</string>
     <string name="no_player">Keine App zum Abspielen dieser Datei gefunden.</string>
+    <string name="auth_title">Echtheitsprüfung</string>
+    <string name="auth_open">Echtheit prüfen</string>
+    <string name="auth_start">Start</string>
+    <string name="auth_stop">Stopp</string>
+    <string name="auth_back">Zurück</string>
+    <string name="auth_no_folder">Wähle zuerst auf dem Hauptbildschirm einen Ordner.</string>
+    <string name="auth_hint">Erkennt unechte Lossless-Dateien: MP3/AAC-Transcodes (harter Tiefpass bei 16–20 kHz), hochgerechnetes Hi-Res und aufgeblähte 24 Bit. Eine Heuristik, kein Beweis.</string>
+    <string name="auth_verdict_genuine">Echt wahrscheinlich</string>
+    <string name="auth_verdict_suspicious">Verdächtig</string>
+    <string name="auth_verdict_fake">Unecht wahrscheinlich</string>
+    <string name="auth_verdict_unknown">Nicht beurteilbar</string>
+    <string name="auth_summary">%1$d geprüft: %2$d echt, %3$d verdächtig, %4$d unecht</string>
 </resources>

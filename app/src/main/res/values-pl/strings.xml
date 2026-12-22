@@ -84,4 +84,16 @@
     <string name="share_failed">Udostępnianie nieudane.</string>
     <string name="play">Odtwórz</string>
     <string name="no_player">Nie znaleziono aplikacji do odtworzenia tego pliku.</string>
+    <string name="auth_title">Sprawdzanie autentyczności</string>
+    <string name="auth_open">Sprawdź autentyczność</string>
+    <string name="auth_start">Start</string>
+    <string name="auth_stop">Stop</string>
+    <string name="auth_back">Wstecz</string>
+    <string name="auth_no_folder">Najpierw wybierz folder na ekranie głównym.</string>
+    <string name="auth_hint">Wykrywa fałszywe pliki lossless: transkodowane MP3/AAC (ostre odcięcie przy 16–20 kHz), sztucznie przeskalowane hi-res i rozdmuchane 24 bity. To heurystyka, nie dowód.</string>
+    <string name="auth_verdict_genuine">Prawdopodobnie autentyczny</string>
+    <string name="auth_verdict_suspicious">Podejrzany</string>
+    <string name="auth_verdict_fake">Prawdopodobnie fałszywy</string>
+    <string name="auth_verdict_unknown">Nie da się ocenić</string>
+    <string name="auth_summary">Sprawdzono %1$d: %2$d autentycznych, %3$d podejrzanych, %4$d fałszywych</string>
 </resources>
