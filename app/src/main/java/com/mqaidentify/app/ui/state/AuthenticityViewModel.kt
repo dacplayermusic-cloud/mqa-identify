@@ -2,6 +2,11 @@ package com.mqaidentify.app.ui.state
 
 import android.app.Application
 import android.net.Uri
+import android.graphics.Color
+import androidx.core.content.FileProvider
+import com.mqaidentify.app.R
+import com.mqaidentify.app.data.storage.AuthenticityReport
+import com.mqaidentify.app.data.storage.AuthenticityReportRow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mqaidentify.app.data.decoder.JFlacAuthenticityDecoder
@@ -17,7 +22,10 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -56,6 +64,10 @@ class AuthenticityViewModel(application: Application) : AndroidViewModel(applica
 
     private val _state = MutableStateFlow(AuthenticityUiState())
     val state: StateFlow<AuthenticityUiState> = _state.asStateFlow()
+
+    private val _shareRequests = MutableSharedFlow<Uri?>()
+    /** Uri des fertigen PDFs zum Teilen; null, wenn das Erzeugen fehlgeschlagen ist. */
+    val shareRequests: SharedFlow<Uri?> = _shareRequests.asSharedFlow()
 
     private var job: Job? = null
 
@@ -114,6 +126,47 @@ class AuthenticityViewModel(application: Application) : AndroidViewModel(applica
             } finally {
                 if (currentCoroutineContext().isActive) ScanService.stop()
             }
+        }
+    }
+
+    /** PDF nur mit den verdächtigen und unechten Dateien erzeugen und zum Teilen anmelden. */
+    fun sharePdf(folderLabel: String?, fileName: String) {
+        val current = _state.value
+        val problems = current.items.filter {
+            it.result.verdict == AuthenticityVerdict.SUSPICIOUS || it.result.verdict == AuthenticityVerdict.FAKE
+        }
+        if (problems.isEmpty()) return
+        viewModelScope.launch {
+            val uri = withContext(Dispatchers.IO) {
+                runCatching {
+                    val app = getApplication<Application>()
+                    val rows = problems.map {
+                        val v = it.result.verdict
+                        AuthenticityReportRow(
+                            fileName = it.fileName,
+                            folderPath = it.folderPath,
+                            verdictLabel = app.getString(
+                                if (v == AuthenticityVerdict.FAKE) R.string.auth_verdict_fake else R.string.auth_verdict_suspicious
+                            ) + (it.result.cutoffHz?.let { hz -> "  ·  %.1f kHz".format(hz / 1000.0) } ?: ""),
+                            verdictColor = if (v == AuthenticityVerdict.FAKE) Color.rgb(217, 83, 79) else Color.rgb(200, 130, 20),
+                            reasons = it.result.reasons
+                        )
+                    }
+                    val dir = java.io.File(app.cacheDir, "reports").apply { mkdirs() }
+                    dir.listFiles()?.forEach { f -> f.delete() }
+                    val file = java.io.File(dir, fileName)
+                    file.outputStream().use { out ->
+                        AuthenticityReport.writePdf(
+                            app, rows, current.items.size,
+                            current.count(AuthenticityVerdict.SUSPICIOUS),
+                            current.count(AuthenticityVerdict.FAKE),
+                            folderLabel, out
+                        )
+                    }
+                    FileProvider.getUriForFile(app, app.packageName + ".fileprovider", file)
+                }.getOrNull()
+            }
+            _shareRequests.emit(uri)
         }
     }
 

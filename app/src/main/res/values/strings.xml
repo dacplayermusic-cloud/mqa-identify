@@ -101,4 +101,9 @@
     <string name="auth_verdict_fake">Probably fake</string>
     <string name="auth_verdict_unknown">Cannot judge</string>
     <string name="auth_summary">%1$d checked: %2$d genuine, %3$d suspicious, %4$d fake</string>
+    <string name="auth_pdf">Share PDF</string>
+    <string name="auth_pdf_file">authenticity-report</string>
+    <string name="auth_report_title">MQA Identify – authenticity check</string>
+    <string name="auth_report_summary">%1$d checked: %2$d suspicious, %3$d fake</string>
+    <string name="auth_none">No suspicious or fake files found.</string>
 </resources>

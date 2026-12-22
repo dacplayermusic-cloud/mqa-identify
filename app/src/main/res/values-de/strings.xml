@@ -96,4 +96,9 @@
     <string name="auth_verdict_fake">Unecht wahrscheinlich</string>
     <string name="auth_verdict_unknown">Nicht beurteilbar</string>
     <string name="auth_summary">%1$d geprüft: %2$d echt, %3$d verdächtig, %4$d unecht</string>
+    <string name="auth_pdf">PDF teilen</string>
+    <string name="auth_pdf_file">echtheitspruefung</string>
+    <string name="auth_report_title">MQA Identify – Echtheitsprüfung</string>
+    <string name="auth_report_summary">%1$d geprüft: %2$d verdächtig, %3$d unecht</string>
+    <string name="auth_none">Keine verdächtigen oder unechten Dateien gefunden.</string>
 </resources>

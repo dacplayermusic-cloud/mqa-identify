@@ -1,6 +1,8 @@
 package com.mqaidentify.app.ui
 
+import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -27,11 +30,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +75,25 @@ fun AuthenticityScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     BackHandler(onBack = onBack)
 
+    val context = LocalContext.current
+    val shareTitle = stringResource(R.string.share_title)
+    val shareFailed = stringResource(R.string.share_failed)
+    val pdfName = stringResource(R.string.auth_pdf_file) + ".pdf"
+    LaunchedEffect(viewModel) {
+        viewModel.shareRequests.collect { uri ->
+            if (uri == null) {
+                Toast.makeText(context, shareFailed, Toast.LENGTH_SHORT).show()
+            } else {
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/pdf"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                runCatching { context.startActivity(Intent.createChooser(send, shareTitle)) }
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -102,6 +126,12 @@ fun AuthenticityScreen(
                 if (state.total > 0) {
                     Text("${state.done} / ${state.total}", style = MaterialTheme.typography.bodyMedium)
                 }
+                val problemCount = state.count(AuthenticityVerdict.SUSPICIOUS) + state.count(AuthenticityVerdict.FAKE)
+                if (!state.running && problemCount > 0) {
+                    OutlinedButton(onClick = { viewModel.sharePdf(folderLabel, pdfName) }) {
+                        Text(stringResource(R.string.auth_pdf))
+                    }
+                }
             }
             if (state.running) {
                 LinearProgressIndicator(progress = { state.fraction }, modifier = Modifier.fillMaxWidth())
@@ -130,11 +160,18 @@ fun AuthenticityScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            // Nur Auffälliges anzeigen: echte (und nicht beurteilbare) Dateien bleiben in der Liste draußen
+            val visible = state.items.filter {
+                it.result.verdict == AuthenticityVerdict.SUSPICIOUS || it.result.verdict == AuthenticityVerdict.FAKE
+            }
+            if (state.finished && visible.isEmpty()) {
+                Text(stringResource(R.string.auth_none), style = MaterialTheme.typography.bodyMedium)
+            }
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
-                items(state.items, key = { it.uriString }) { AuthenticityRow(it) }
+                items(visible, key = { it.uriString }) { AuthenticityRow(it) }
             }
         }
     }

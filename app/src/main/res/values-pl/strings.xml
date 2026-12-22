@@ -96,4 +96,9 @@
     <string name="auth_verdict_fake">Prawdopodobnie fałszywy</string>
     <string name="auth_verdict_unknown">Nie da się ocenić</string>
     <string name="auth_summary">Sprawdzono %1$d: %2$d autentycznych, %3$d podejrzanych, %4$d fałszywych</string>
+    <string name="auth_pdf">Udostępnij PDF</string>
+    <string name="auth_pdf_file">sprawdzenie-autentycznosci</string>
+    <string name="auth_report_title">MQA Identify – sprawdzenie autentyczności</string>
+    <string name="auth_report_summary">Sprawdzono %1$d: %2$d podejrzanych, %3$d fałszywych</string>
+    <string name="auth_none">Nie znaleziono podejrzanych ani fałszywych plików.</string>
 </resources>
