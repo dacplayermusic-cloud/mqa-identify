@@ -34,7 +34,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Deb)
             packageName = "MQA Identify"
-            packageVersion = "0.5.2"
+            packageVersion = "0.5.3"
             macOS {
                 // macOS verlangt für DMG eine Major-Version > 0 (nur Bundle-Version, nicht die App-Version)
                 packageVersion = "1.0.0"

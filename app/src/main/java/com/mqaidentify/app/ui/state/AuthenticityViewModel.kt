@@ -10,12 +10,16 @@ import com.mqaidentify.app.data.storage.AuthenticityReportRow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mqaidentify.app.data.decoder.JFlacAuthenticityDecoder
+import com.mqaidentify.app.data.storage.AuthenticityCache
+import com.mqaidentify.app.data.storage.CachedAuthenticity
 import com.mqaidentify.app.data.storage.SafFlacScanner
 import com.mqaidentify.app.domain.authenticity.AuthenticityResult
 import com.mqaidentify.app.domain.authenticity.AuthenticityVerdict
 import com.mqaidentify.app.service.ScanService
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -34,6 +38,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import android.os.SystemClock
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -61,6 +67,7 @@ class AuthenticityViewModel(application: Application) : AndroidViewModel(applica
 
     private val scanner = SafFlacScanner()
     private val decoder = JFlacAuthenticityDecoder()
+    private val cache = AuthenticityCache(application)
 
     private val _state = MutableStateFlow(AuthenticityUiState())
     val state: StateFlow<AuthenticityUiState> = _state.asStateFlow()
@@ -70,6 +77,7 @@ class AuthenticityViewModel(application: Application) : AndroidViewModel(applica
     val shareRequests: SharedFlow<Uri?> = _shareRequests.asSharedFlow()
 
     private var job: Job? = null
+    private val workerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun start(folderUri: Uri) {
         if (_state.value.running) return
@@ -83,7 +91,9 @@ class AuthenticityViewModel(application: Application) : AndroidViewModel(applica
 
                 val doneCounter = AtomicInteger(0)
                 val collected = Collections.synchronizedList(mutableListOf<AuthenticityItem>())
-                val semaphore = Semaphore(permits = 2)
+                val semaphore = Semaphore(permits = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4))
+                val known = withContext(Dispatchers.IO) { runCatching { cache.loadAll() }.getOrDefault(emptyMap()) }
+                var lastPublish = 0L
 
                 withContext(Dispatchers.IO) {
                     coroutineScope {
@@ -91,23 +101,42 @@ class AuthenticityViewModel(application: Application) : AndroidViewModel(applica
                             async {
                                 semaphore.withPermit {
                                     ensureActive()
-                                    val result = try {
-                                        ctx.contentResolver.openInputStream(file.uri)?.use { decoder.analyze(it) }
-                                    } catch (_: CancellationException) {
-                                        throw CancellationException()
-                                    } catch (_: Throwable) {
-                                        null
+                                    val cached = known[file.uri.toString()]
+                                        ?.takeIf { it.isReusable(file.sizeBytes, file.lastModified) }
+                                    var timedOut = false
+                                    val result = cached?.result ?: run {
+                                        val outcome = analyzeWithTimeout(ctx, file.uri)
+                                        timedOut = outcome === TIMED_OUT
+                                        outcome as? AuthenticityResult
                                     } ?: AuthenticityResult(
                                         AuthenticityVerdict.UNKNOWN, null, null, 0,
-                                        listOf("Datei nicht lesbar oder Format nicht unterstützt (nur 16/24 Bit)")
+                                        listOf(
+                                            if (timedOut) "Zeitüberschreitung beim Lesen (Datei übersprungen)"
+                                            else "Datei nicht lesbar oder Format nicht unterstützt (nur 16/24 Bit)"
+                                        )
                                     )
                                     ensureActive()
                                     collected.add(AuthenticityItem(file.uri.toString(), file.fileName, file.folderPath, result))
+                                    if (cached == null && !timedOut) {
+                                        runCatching {
+                                            cache.put(file.uri.toString(), CachedAuthenticity(file.sizeBytes, file.lastModified, result))
+                                        }
+                                    }
                                     val done = doneCounter.incrementAndGet()
                                     ScanService.update(ctx, done, files.size)
-                                    val snapshot = synchronized(collected) { collected.toList() }
-                                    _state.update {
-                                        it.copy(done = done, currentFileName = file.fileName, items = snapshot)
+                                    // Oberfläche höchstens ca. 3x pro Sekunde aktualisieren (nicht nach jeder Datei)
+                                    val now = SystemClock.elapsedRealtime()
+                                    val publish = synchronized(collected) {
+                                        if (done == files.size || now - lastPublish >= PUBLISH_INTERVAL_MS) {
+                                            lastPublish = now
+                                            true
+                                        } else false
+                                    }
+                                    if (publish) {
+                                        val snapshot = synchronized(collected) { collected.toList() }
+                                        _state.update {
+                                            it.copy(done = done, currentFileName = file.fileName, items = snapshot)
+                                        }
                                     }
                                 }
                             }
@@ -126,6 +155,31 @@ class AuthenticityViewModel(application: Application) : AndroidViewModel(applica
             } finally {
                 if (currentCoroutineContext().isActive) ScanService.stop()
             }
+        }
+    }
+
+    /**
+     * Analyse in eigenem Scope mit Zeitlimit: Eine Datei, die hängt (z. B. langsamer Speicher oder defekte
+     * Daten), blockiert so weder den Scan noch das Ende des Laufs. Rückgabe: Ergebnis, null (nicht lesbar)
+     * oder [TIMED_OUT].
+     */
+    private suspend fun analyzeWithTimeout(ctx: Application, uri: Uri): Any? {
+        val worker = workerScope.async {
+            ctx.contentResolver.openInputStream(uri)?.use { decoder.analyze(it) }
+        }
+        return try {
+            val r = withTimeoutOrNull(FILE_TIMEOUT_MS) { worker.await() }
+            if (r == null && !worker.isCompleted) {
+                worker.cancel()
+                TIMED_OUT
+            } else {
+                r
+            }
+        } catch (e: CancellationException) {
+            worker.cancel()
+            throw e
+        } catch (_: Throwable) {
+            null
         }
     }
 
@@ -174,6 +228,12 @@ class AuthenticityViewModel(application: Application) : AndroidViewModel(applica
         job?.cancel()
         ScanService.stop()
         _state.update { it.copy(running = false, currentFileName = "") }
+    }
+
+    private companion object {
+        val TIMED_OUT = Any()
+        const val FILE_TIMEOUT_MS = 60_000L
+        const val PUBLISH_INTERVAL_MS = 300L
     }
 
     // Reihenfolge der Liste: unecht, verdächtig, nicht beurteilbar, echt
